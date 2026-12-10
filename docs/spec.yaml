@@ -1,0 +1,29 @@
+id: 3
+slug: hiretrack
+title: "Full-Stack SaaS: AI-Powered Job Application Tracker"
+domain: "Full stack"
+cloud: "AWS (ECS Fargate or App Runner, RDS Postgres, S3, Cognito)"
+pitch: "A job tracker that learns from your own history when companies tend to go quiet, and which version of your CV got replies."
+local: "Postgres in Colima, Next.js dev server, LLM calls behind an interface with a local Ollama or fake implementation."
+logins: ["AWS account", "LLM API key (optional; Ollama works locally)"]
+style:
+  name: "Paper and ink"
+  framework: "Next.js 15 App Router + React 19"
+  notes: "Warm paper background, serif headings, handwritten-style stage stamps, ruled-line tables like a notebook. Calm, slow motion."
+stack:
+  - {name: "Next.js App Router", area: frontend, why: "Server components fetch data on the server, so less client JS and no separate API for simple reads."}
+  - {name: "TypeScript strict", area: frontend, why: "Catches shape mismatches between UI and API at compile time."}
+  - {name: "FastAPI", area: backend, why: "Python API with automatic OpenAPI docs; the analytics code lives in Python anyway."}
+  - {name: "SQLAlchemy 2 + Alembic", area: data, why: "Typed ORM plus versioned schema migrations."}
+  - {name: "PostgreSQL", area: data, why: "Relational data (applications, stages, CV versions) with constraints and JSONB for raw job posts."}
+  - {name: "lifelines", area: ml, why: "Survival analysis (Kaplan-Meier, Cox) for time-to-response, which handles applications still waiting."}
+  - {name: "pgvector", area: ml, why: "Stores embeddings of job descriptions to match CV versions to roles."}
+  - {name: "Auth.js", area: security, why: "Session handling locally; swapped for Cognito in the cloud."}
+  - {name: "Vitest + Playwright + pytest", area: testing, why: "Unit tests per language and one end-to-end path through the app."}
+unique:
+  - {name: "Ghosting forecast", what: "Survival curves from your own applications estimate the chance a company will still reply after N days, per company size and stage.", why: "Trackers record status; none estimate when to stop waiting using censored data properly."}
+  - {name: "CV version attribution", what: "Each application stores which CV version was sent; the app shows reply rates per version with confidence intervals and the text diff between versions.", why: "Turns CV tweaking into a measured experiment instead of guesswork."}
+milestones: ["Schema and migrations", "CRUD API + tests", "Next.js UI with stage board", "CV versions and diff view", "Survival analysis endpoint", "Job description parsing via LLM interface", "Cloud deploy design"]
+concepts: ["Server vs client components", "Database migrations", "Censored data", "Confidence intervals", "Multi-tenant data isolation"]
+interview: ["Why survival analysis and not average days to reply?", "How do you stop one user seeing another's data?", "What runs on the server vs the browser?", "How would you add email ingestion?"]
+risks: ["Small sample sizes: show intervals and refuse to predict under a minimum count"]
