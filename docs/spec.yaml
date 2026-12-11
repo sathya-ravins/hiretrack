@@ -11,15 +11,18 @@ style:
   framework: "Next.js 15 App Router + React 19"
   notes: "Warm paper background, serif headings, handwritten-style stage stamps, ruled-line tables like a notebook. Calm, slow motion."
 stack:
-  - {name: "Next.js App Router", area: frontend, why: "Server components fetch data on the server, so less client JS and no separate API for simple reads."}
-  - {name: "TypeScript strict", area: frontend, why: "Catches shape mismatches between UI and API at compile time."}
-  - {name: "FastAPI", area: backend, why: "Python API with automatic OpenAPI docs; the analytics code lives in Python anyway."}
-  - {name: "SQLAlchemy 2 + Alembic", area: data, why: "Typed ORM plus versioned schema migrations."}
-  - {name: "PostgreSQL", area: data, why: "Relational data (applications, stages, CV versions) with constraints and JSONB for raw job posts."}
-  - {name: "lifelines", area: ml, why: "Survival analysis (Kaplan-Meier, Cox) for time-to-response, which handles applications still waiting."}
-  - {name: "pgvector", area: ml, why: "Stores embeddings of job descriptions to match CV versions to roles."}
-  - {name: "Auth.js", area: security, why: "Session handling locally; swapped for Cognito in the cloud."}
-  - {name: "Vitest + Playwright + pytest", area: testing, why: "Unit tests per language and one end-to-end path through the app."}
+  - {name: "Next.js 16.4 App Router + React 19.3", area: frontend, why: "Server components fetch from the API on the server, so the browser gets HTML and the API token never leaves the server. 16 rather than the planned 15 because 15.5 pins a PostCSS with a high-severity advisory (ADR 0003)."}
+  - {name: "TypeScript 5.9 strict, ESLint 9 (eslint-config-next), Prettier", area: frontend, why: "Catches shape mismatches between UI and API at compile time; one formatter so every file reads the same. TypeScript 7 is held back until typescript-eslint supports it."}
+  - {name: "Auth.js (next-auth 5 beta) + jose", area: security, why: "Auth.js owns the session (local email sign-in for development, Cognito in AWS). jose signs the 60-second HS256 token the server sends the API on each call."}
+  - {name: "FastAPI + Pydantic 2", area: backend, why: "Typed request and response models with OpenAPI docs; the analysis code is Python anyway."}
+  - {name: "PyJWT", area: security, why: "Verifies the per-request token: HS256 only, audience, required exp/iat/email, lifetime at most five minutes."}
+  - {name: "SQLAlchemy 2.1 + Alembic + psycopg 3", area: data, why: "Typed ORM and versioned migrations. Two migrations so far: schema with row-level security, then the HNSW index."}
+  - {name: "PostgreSQL 17 + pgvector", area: data, why: "Relational data with constraints, JSONB for parsed job posts, row-level security for tenant isolation, and vector(768) with cosine distance for similar job posts."}
+  - {name: "lifelines", area: ml, why: "Kaplan-Meier fits with Greenwood intervals for time to reply, treating open applications as censored."}
+  - {name: "difflib (standard library)", area: ml, why: "Word-level diff between CV versions; no dependency needed."}
+  - {name: "httpx", area: backend, why: "Client for the Ollama chat and embed APIs, and MockTransport for testing them without a model."}
+  - {name: "pytest + pytest-xdist + pytest-cov, Vitest, Playwright", area: testing, why: "API and RLS tests against a real Postgres (one database per worker), unit tests for UI logic, and three end-to-end paths through a production build."}
+  - {name: "Terraform (AWS provider 6) + tflint + trivy", area: infra, why: "ECS Fargate, RDS, Cognito and ECR described as code; validated and scanned in CI, never applied without an account."}
 unique:
   - {name: "Ghosting forecast", what: "Survival curves from your own applications estimate the chance a company will still reply after N days, per company size and stage.", why: "Trackers record status; none estimate when to stop waiting using censored data properly."}
   - {name: "CV version attribution", what: "Each application stores which CV version was sent; the app shows reply rates per version with confidence intervals and the text diff between versions.", why: "Turns CV tweaking into a measured experiment instead of guesswork."}
@@ -27,3 +30,43 @@ milestones: ["Schema and migrations", "CRUD API + tests", "Next.js UI with stage
 concepts: ["Server vs client components", "Database migrations", "Censored data", "Confidence intervals", "Multi-tenant data isolation"]
 interview: ["Why survival analysis and not average days to reply?", "How do you stop one user seeing another's data?", "What runs on the server vs the browser?", "How would you add email ingestion?"]
 risks: ["Small sample sizes: show intervals and refuse to predict under a minimum count"]
+walkthrough:
+  overview: "Two processes and one database. web/ is a Next.js app whose pages are server components; each page calls the FastAPI service in src/hiretrack from the server, with a 60-second HS256 token naming the signed-in user. The API maps the token's email to a user and runs every request in a transaction that sets app.user_id, which Postgres row-level security uses to filter the four tenant tables. An application's history is a list of dated stage events. survival.py turns those histories into censored waits and fits Kaplan-Meier curves; reply_rates.py gives each CV version a Wilson interval over settled applications; cv_diff.py diffs CV versions word by word; job_posts.py parses pasted job posts and embeds them for a pgvector similarity query. infra/ describes the AWS version (Fargate, RDS, Cognito), validated but not applied."
+  files:
+    - path: migrations/versions/0001_initial_schema.py
+      explanation: "Creates the five tables, the hiretrack_app role, grants, and one RLS policy per tenant table. Every statement is a literal string so reviewers and Semgrep see exactly what runs."
+      key_lines:
+        - "USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid): a pooled connection that once set the value reads it back as '' afterwards; NULLIF makes that match no rows instead of failing the cast."
+        - "Composite foreign keys (company_id, user_id) -> companies(id, user_id) stop an application pointing at another user's company even for a role that skips RLS."
+    - path: src/hiretrack/db.py
+      explanation: "tenant_session() opens a transaction and calls set_config('app.user_id', id, true). The third argument makes the setting local to the transaction, so it cannot leak to the next request on the same pooled connection; a test checks exactly that."
+    - path: src/hiretrack/auth.py
+      explanation: "verify_token() accepts only HS256 with the right audience and required exp, iat and email claims, and refuses tokens whose lifetime is over five minutes or when no secret is configured. user_id_for() looks the email up and inserts it with ON CONFLICT DO NOTHING plus a re-read, so two first requests from a new user get the same row."
+    - path: src/hiretrack/routes/applications.py
+      explanation: "CRUD for applications and stage events. Creating an application writes its applied event. New events must not predate the application or the previous event, and nothing follows rejected or withdrawn. Other users' ids are invisible under RLS, so they get the same 404 or 422 as ids that do not exist."
+    - path: src/hiretrack/survival.py
+      explanation: "waits_after() walks one application's history from the chosen stage: the wait ends at the first reply (after applied) or the next event (after screening or interview), and is censored at a withdrawal or today. fit_curve() refuses groups under 10 applications or 5 replies, otherwise fits lifelines' KaplanMeierFitter and returns points with 95% intervals and the median."
+      key_lines:
+        - "Forecast = 1 - S(waited + 30) / S(waited): the chance of a reply in the next 30 days given silence so far."
+        - "Withheld when waited + 30 is past the longest observed wait, because the curve is flat there by construction and would read as no chance."
+        - "Walks the history by position, not date, because two events can share a day."
+    - path: src/hiretrack/reply_rates.py
+      explanation: "An application is settled once it has a reply within 30 days or 30 days have passed; early withdrawals never settle. Rates use a Wilson score interval and are withheld below 8 settled applications."
+      key_lines:
+        - "Wilson rather than p ± 1.96·se: it stays inside [0, 1] and is not zero-width at 0 of n or n of n."
+    - path: src/hiretrack/job_posts.py
+      explanation: "Protocols for a parser and an embedder. RulesParser uses regular expressions for UK conventions (title and location lines, £ salaries, a short skills list). OllamaParser sends the Pydantic JSON schema as Ollama's format so the model must answer in that shape, then validates it. HashingEmbedder hashes words and word pairs into 768 signed buckets; OllamaEmbedder checks the dimension."
+    - path: src/hiretrack/routes/job_posts.py
+      explanation: "Parses with the configured backend and falls back to rules on an HTTP error or invalid output, recording why. Similar applications order by Application.job_embedding.cosine_distance(...), which pgvector serves from the HNSW index."
+    - path: web/src/lib/api.ts and web/src/lib/token.ts
+      explanation: "server-only module: reads the Auth.js session, mints the token with jose and calls the API with cache: no-store. Importing it from a client component fails the build."
+    - path: web/src/app/insights/page.tsx and web/src/lib/curve.ts
+      explanation: "Draws each Kaplan-Meier curve as SVG on the server. stepPath() draws horizontal-then-vertical steps; bandPath() goes out along the upper bound and back along the lower with the steps reversed, so each flat run keeps its value."
+    - path: infra/services.tf
+      explanation: "Task definitions for api, web and a one-off migrate task from the API image. Secrets come from Secrets Manager through the execution role; containers run as uid 10001 with read-only root filesystems. Service Connect gives the web tasks the name api."
+results:
+  - {metric: "Python tests and line coverage", value: "72 passed, 98% of 831 statements", source: "docs/results/test-run-2026-12-11.md"}
+  - {metric: "Web unit tests", value: "15 passed", source: "docs/results/test-run-2026-12-11.md"}
+  - {metric: "End-to-end paths (Playwright, production build)", value: "3 passed", source: "docs/results/test-run-2026-12-11.md"}
+  - {metric: "Kaplan-Meier check against hand calculation", value: "matches the product-limit values at days 2, 3, 5, 8, 12; median 12", source: "tests/test_survival.py"}
+  - {metric: "Terraform", value: "validate, fmt, tflint and trivy (HIGH/CRITICAL) clean; not applied", source: "local run 2026-12-11 and CI terraform workflow"}

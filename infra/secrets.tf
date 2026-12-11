@@ -13,6 +13,7 @@ resource "random_password" "auth_session" {
 resource "aws_secretsmanager_secret" "api_token" {
   name        = "${local.name}/api-token-secret"
   description = "Signs the per-request tokens from the web app to the API"
+  kms_key_id  = aws_kms_key.data.arn
 }
 
 resource "aws_secretsmanager_secret_version" "api_token" {
@@ -23,6 +24,7 @@ resource "aws_secretsmanager_secret_version" "api_token" {
 resource "aws_secretsmanager_secret" "auth_session" {
   name        = "${local.name}/auth-secret"
   description = "Auth.js session cookie encryption key"
+  kms_key_id  = aws_kms_key.data.arn
 }
 
 resource "aws_secretsmanager_secret_version" "auth_session" {
@@ -35,16 +37,19 @@ resource "aws_secretsmanager_secret_version" "auth_session" {
 resource "aws_secretsmanager_secret" "database_url" {
   name        = "${local.name}/database-url"
   description = "postgresql+psycopg URL for the hiretrack_api role"
+  kms_key_id  = aws_kms_key.data.arn
 }
 
 resource "aws_secretsmanager_secret" "migration_database_url" {
   name        = "${local.name}/migration-database-url"
   description = "postgresql+psycopg URL for the schema owner, used by the migration task"
+  kms_key_id  = aws_kms_key.data.arn
 }
 
 resource "aws_secretsmanager_secret" "cognito_client" {
   name        = "${local.name}/cognito-client-secret"
   description = "Cognito app client secret for Auth.js"
+  kms_key_id  = aws_kms_key.data.arn
 }
 
 resource "aws_secretsmanager_secret_version" "cognito_client" {

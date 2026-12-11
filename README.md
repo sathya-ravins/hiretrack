@@ -47,7 +47,9 @@ flowchart LR
   user's application pointing at another's company
   ([ADR 0002](docs/decisions/0002-tenant-isolation-in-postgres.md)).
 - AWS design: two Fargate services, RDS, Cognito
-  ([ADR 0004](docs/decisions/0004-aws-deploy-shape.md), [docs/deploy.md](docs/deploy.md)).
+  ([ADR 0004](docs/decisions/0004-aws-deploy-shape.md), [docs/deploy.md](docs/deploy.md)),
+  with one customer managed key over the data, secrets and logs
+  ([ADR 0005](docs/decisions/0005-customer-managed-key.md)).
   The Terraform validates but has not been applied.
 
 More in [docs/architecture.md](docs/architecture.md).
@@ -86,7 +88,8 @@ cd web && npm run lint && npm run typecheck && npm test
 cd web && npm run build && npm run e2e   # needs the database up and seeded
 ```
 
-The latest local run is recorded in [docs/results/](docs/results/).
+The last recorded run (72 pytest tests at 98% line coverage, 15 Vitest, 3 Playwright
+paths) is in [docs/results/test-run-2026-12-11.md](docs/results/test-run-2026-12-11.md).
 
 ## Known gaps
 

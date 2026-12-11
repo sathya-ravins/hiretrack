@@ -38,6 +38,7 @@ resource "aws_cloudwatch_log_group" "service" {
   for_each          = toset(["api", "web", "migrate"])
   name              = "/${local.name}/${each.key}"
   retention_in_days = 30
+  kms_key_id        = aws_kms_key.data.arn
 }
 
 resource "aws_iam_role" "execution" {
@@ -63,6 +64,10 @@ resource "aws_iam_role_policy" "execution_secrets" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
+      Effect   = "Allow"
+      Action   = "kms:Decrypt"
+      Resource = aws_kms_key.data.arn
+      }, {
       Effect = "Allow"
       Action = "secretsmanager:GetSecretValue"
       Resource = [

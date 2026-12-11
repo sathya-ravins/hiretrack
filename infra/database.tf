@@ -29,12 +29,14 @@ resource "aws_db_instance" "main" {
   max_allocated_storage = 50
   storage_type          = "gp3"
   storage_encrypted     = true
+  kms_key_id            = aws_kms_key.data.arn
 
   db_name  = "hiretrack"
   username = "hiretrack_owner"
   # RDS keeps the owner password in Secrets Manager and rotates it; it never
   # appears in Terraform state.
-  manage_master_user_password = true
+  manage_master_user_password   = true
+  master_user_secret_kms_key_id = aws_kms_key.data.arn
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.db.id]
@@ -51,5 +53,6 @@ resource "aws_db_instance" "main" {
   auto_minor_version_upgrade          = true
 
   performance_insights_enabled    = true
+  performance_insights_kms_key_id = aws_kms_key.data.arn
   enabled_cloudwatch_logs_exports = ["postgresql"]
 }
