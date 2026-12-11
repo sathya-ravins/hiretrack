@@ -34,7 +34,11 @@ def database_name(worker_id: str) -> Iterator[str]:
     with admin.connect() as conn:
         conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         conn.execute(text(f'CREATE DATABASE "{name}"'))
+    # Roles are cluster-wide, so parallel workers would race to create them.
+    with admin.connect() as conn:
+        conn.execute(text("SELECT pg_advisory_lock(3)"))
         conn.execute(text((ROOT / "infra/local/app-role.sql").read_text()))
+        conn.execute(text("SELECT pg_advisory_unlock(3)"))
     yield name
     with admin.connect() as conn:
         conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))

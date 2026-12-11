@@ -17,7 +17,36 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 TENANT_TABLES = ("companies", "cv_versions", "applications", "stage_events")
-APP_ROLE = "hiretrack_app"
+
+# Written out in full rather than formatted from the table list, so every statement
+# that runs is visible in review and SAST sees no string-built SQL.
+#
+# A setting never made reads as NULL, but once a pooled connection has run a
+# transaction-local set_config it reads as '' afterwards. NULLIF maps both to NULL,
+# which equals no user_id, so a forgotten tenant sees nothing rather than failing on
+# an invalid uuid cast.
+ACCESS_STATEMENTS = (
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON companies TO hiretrack_app",
+    "ALTER TABLE companies ENABLE ROW LEVEL SECURITY",
+    "CREATE POLICY companies_owner ON companies TO hiretrack_app "
+    "USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid) "
+    "WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON cv_versions TO hiretrack_app",
+    "ALTER TABLE cv_versions ENABLE ROW LEVEL SECURITY",
+    "CREATE POLICY cv_versions_owner ON cv_versions TO hiretrack_app "
+    "USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid) "
+    "WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON applications TO hiretrack_app",
+    "ALTER TABLE applications ENABLE ROW LEVEL SECURITY",
+    "CREATE POLICY applications_owner ON applications TO hiretrack_app "
+    "USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid) "
+    "WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON stage_events TO hiretrack_app",
+    "ALTER TABLE stage_events ENABLE ROW LEVEL SECURITY",
+    "CREATE POLICY stage_events_owner ON stage_events TO hiretrack_app "
+    "USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid) "
+    "WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)",
+)
 
 
 def _id() -> sa.Column[sa.Uuid]:
@@ -39,8 +68,8 @@ def _created_at() -> sa.Column[sa.DateTime]:
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     op.execute(
-        f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{APP_ROLE}') "
-        f"THEN CREATE ROLE {APP_ROLE} NOLOGIN; END IF; END $$"
+        "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hiretrack_app') "
+        "THEN CREATE ROLE hiretrack_app NOLOGIN; END IF; END $$"
     )
 
     op.create_table(
@@ -133,20 +162,10 @@ def upgrade() -> None:
     # The API role can read and write rows but not change the schema. users holds
     # only id and email and is looked up by the verified token's email, so it has
     # no policy; every other table is filtered to the user set for the transaction.
-    op.execute(f"GRANT USAGE ON SCHEMA public TO {APP_ROLE}")
-    op.execute(f"GRANT SELECT, INSERT ON users TO {APP_ROLE}")
-    for table in TENANT_TABLES:
-        op.execute(f"GRANT SELECT, INSERT, UPDATE, DELETE ON {table} TO {APP_ROLE}")
-        op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
-        # A setting never made reads as NULL, but once a pooled connection has
-        # run a transaction-local set_config it reads as '' afterwards. NULLIF maps
-        # both to NULL, which equals no user_id, so a forgotten tenant sees nothing
-        # rather than failing on an invalid uuid cast.
-        current_user_id = "NULLIF(current_setting('app.user_id', true), '')::uuid"
-        op.execute(
-            f"CREATE POLICY {table}_owner ON {table} TO {APP_ROLE} "
-            f"USING (user_id = {current_user_id}) WITH CHECK (user_id = {current_user_id})"
-        )
+    op.execute("GRANT USAGE ON SCHEMA public TO hiretrack_app")
+    op.execute("GRANT SELECT, INSERT ON users TO hiretrack_app")
+    for statement in ACCESS_STATEMENTS:
+        op.execute(statement)
 
 
 def downgrade() -> None:
@@ -155,4 +174,4 @@ def downgrade() -> None:
     op.drop_table("users")
     op.execute("DROP TYPE stage")
     op.execute("DROP TYPE company_size")
-    op.execute(f"REVOKE USAGE ON SCHEMA public FROM {APP_ROLE}")
+    op.execute("REVOKE USAGE ON SCHEMA public FROM hiretrack_app")
