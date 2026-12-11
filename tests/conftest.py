@@ -3,15 +3,21 @@
 row-level security policies are exercised exactly as in production."""
 
 import os
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
+import jwt
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
+
+from hiretrack.api import create_app
+from hiretrack.config import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
 ADMIN_URL = os.environ.get(
@@ -70,3 +76,36 @@ def session_factory(api_engine: Engine, owner_engine: Engine) -> Iterator[sessio
     yield sessionmaker(api_engine, expire_on_commit=False)
     with owner_engine.begin() as conn:
         conn.execute(text("TRUNCATE users CASCADE"))
+
+
+TEST_SECRET = "test-only-secret-that-is-long-enough-for-hs256"
+
+
+@pytest.fixture
+def client(api_engine: Engine, session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
+    settings = Settings(
+        database_url=api_engine.url.render_as_string(hide_password=False),
+        auth_secret=TEST_SECRET,
+    )
+    with TestClient(create_app(settings)) as test_client:
+        yield test_client
+
+
+def bearer(email: str, *, lifetime: int = 60, secret: str = TEST_SECRET) -> dict[str, str]:
+    now = int(time.time())
+    token = jwt.encode(
+        {"email": email, "aud": "hiretrack-api", "iat": now, "exp": now + lifetime},
+        secret,
+        algorithm="HS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def alice() -> dict[str, str]:
+    return bearer("alice@example.com")
+
+
+@pytest.fixture
+def bob() -> dict[str, str]:
+    return bearer("bob@example.com")
