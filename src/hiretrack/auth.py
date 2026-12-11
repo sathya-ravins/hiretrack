@@ -19,18 +19,18 @@ from hiretrack.config import Settings, get_settings
 from hiretrack.models import User
 
 bearer = HTTPBearer(auto_error=False)
-# Tokens are minted per request, so anything older than this is a replay.
+# Tokens are minted per request, so a leaked one is only useful for a few minutes.
 MAX_TOKEN_AGE_SECONDS = 300
 
 
 def verify_token(token: str, settings: Settings) -> str:
     """Return the verified email, or raise 401."""
-    if not settings.auth_secret:
+    if not settings.api_token_secret:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "authentication is not configured")
     try:
         claims = jwt.decode(
             token,
-            settings.auth_secret,
+            settings.api_token_secret,
             algorithms=["HS256"],
             audience=settings.auth_audience,
             options={"require": ["exp", "iat", "email"]},

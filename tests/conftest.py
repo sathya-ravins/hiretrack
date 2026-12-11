@@ -89,7 +89,7 @@ TEST_SECRET = "test-only-secret-that-is-long-enough-for-hs256"
 def client(api_engine: Engine, session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
     settings = Settings(
         database_url=api_engine.url.render_as_string(hide_password=False),
-        auth_secret=TEST_SECRET,
+        api_token_secret=TEST_SECRET,
     )
     with TestClient(create_app(settings)) as test_client:
         yield test_client

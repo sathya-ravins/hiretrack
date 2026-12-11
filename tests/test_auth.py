@@ -55,7 +55,7 @@ def test_first_request_creates_the_user_once(client: TestClient) -> None:
 
 def test_empty_secret_refuses_everything(client: TestClient) -> None:
     app: FastAPI = client.app  # type: ignore[assignment]
-    app.dependency_overrides[get_settings] = lambda: Settings(auth_secret="")
+    app.dependency_overrides[get_settings] = lambda: Settings(api_token_secret="")
     response = client.get("/companies", headers=bearer("alice@example.com"))
     assert response.status_code == 401
     assert response.json()["detail"] == "authentication is not configured"

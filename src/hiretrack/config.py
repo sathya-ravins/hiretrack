@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     )
     # Shared with the web app, which signs a short-lived token per request. Left
     # empty, every authenticated request is refused.
-    auth_secret: str = ""
+    api_token_secret: str = ""
     auth_audience: str = "hiretrack-api"
     llm_backend: str = "fake"
     ollama_url: str = "http://127.0.0.1:11434"
