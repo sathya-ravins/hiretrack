@@ -111,3 +111,17 @@ jobs:
           name: playwright-traces
           path: web/test-results/
           retention-days: 7
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Build only: pushing waits for the AWS account and an OIDC role.
+      - run: docker build --tag hiretrack-api:ci .
+      - run: docker build --tag hiretrack-web:ci web
+      - name: api image starts and answers /health
+        run: |
+          docker run --detach --name api -p 8000:8000 hiretrack-api:ci
+          for _ in $(seq 1 20); do curl -fs http://127.0.0.1:8000/health && exit 0; sleep 1; done
+          docker logs api
+          exit 1
