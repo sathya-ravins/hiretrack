@@ -96,6 +96,7 @@ jobs:
           uv sync --frozen
           psql "postgresql://hiretrack_owner:local-dev-only@127.0.0.1:5433/hiretrack" -f infra/local/app-role.sql
           uv run alembic upgrade head
+          PYTHONPATH=src uv run python -m hiretrack.demo_seed demo@example.com
       - working-directory: web
         env:
           AUTH_SECRET: build-only
