@@ -16,6 +16,17 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: hiretrack
+          POSTGRES_USER: hiretrack_owner
+          POSTGRES_PASSWORD: local-dev-only
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hiretrack_owner -d hiretrack"
+          --health-interval 2s --health-retries 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -25,13 +36,16 @@ jobs:
         with:
           enable-cache: true
       - if: hashFiles('pyproject.toml') != ''
-        run: uv sync --frozen --all-extras
+        run: uv sync --frozen
       - if: hashFiles('pyproject.toml') != ''
         run: |
           uv run ruff check .
           uv run ruff format --check .
-          uv run mypy src
-          uv run pytest --cov --cov-report=term
+          uv run mypy
+          uv run pytest -n 2 --cov --cov-report=term
+          psql "postgresql://hiretrack_owner:local-dev-only@127.0.0.1:5433/hiretrack" -f infra/local/app-role.sql
+          uv run alembic upgrade head
+          uv run alembic check
 
       # Node (runs only when the repo has a package.json)
       - if: hashFiles('package.json') != ''

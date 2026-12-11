@@ -1,0 +1,61 @@
+[project]
+name = "hiretrack"
+version = "0.1.0"
+description = "API and analytics behind the hiretrack job application tracker."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "alembic>=1.16",
+  "fastapi>=0.120",
+  "httpx>=0.28",
+  "lifelines>=0.30",
+  "pgvector>=0.4",
+  "psycopg[binary]>=3.2",
+  "pydantic-settings>=2.10",
+  "pyjwt>=2.10",
+  "sqlalchemy>=2.0.40",
+  "uvicorn>=0.35",
+]
+
+[dependency-groups]
+dev = [
+  "mypy>=1.18",
+  "pandas-stubs>=2.2",
+  "pytest>=8.4",
+  "pytest-cov>=7.0",
+  "pytest-xdist>=3.8",
+  "ruff>=0.13",
+]
+
+[tool.uv]
+package = false
+# Resolve only releases at least a week old, so a compromised or broken upload
+# has time to be yanked before it reaches the lock file.
+exclude-newer = "7 days"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT"]
+
+[tool.mypy]
+files = ["src", "tests"]
+mypy_path = "src"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["lifelines.*", "pgvector.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.coverage.run]
+source = ["src"]
+
+[tool.coverage.report]
+fail_under = 80
