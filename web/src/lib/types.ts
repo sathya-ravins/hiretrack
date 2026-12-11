@@ -25,3 +25,23 @@ export type ApplicationDetail = ApplicationSummary & {
 
 export type CvVersionSummary = { id: string; label: string; created_at: string };
 export type CvVersion = CvVersionSummary & { body: string };
+
+export type DiffSegment = { op: "equal" | "insert" | "delete"; text: string };
+export type CvComparison = {
+  base: CvVersionSummary;
+  head: CvVersionSummary;
+  segments: DiffSegment[];
+  words_added: number;
+  words_removed: number;
+};
+
+export type ReplyRate = {
+  cv_version: CvVersionSummary;
+  sent: number;
+  settled: number;
+  replied: number;
+  rate: number | null;
+  low: number | null;
+  high: number | null;
+};
+export type ReplyRates = { window_days: number; min_settled: number; versions: ReplyRate[] };

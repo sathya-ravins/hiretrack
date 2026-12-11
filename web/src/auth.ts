@@ -7,8 +7,7 @@ import Credentials from "next-auth/providers/credentials";
 // whenever Cognito is configured, so a deployment with a real identity provider
 // cannot offer it as well. The e2e tests run a production build, which is why this
 // does not key off NODE_ENV.
-const localLoginEnabled =
-  process.env.AUTH_LOCAL_LOGIN === "1" && !process.env.AUTH_COGNITO_ID;
+const localLoginEnabled = process.env.AUTH_LOCAL_LOGIN === "1" && !process.env.AUTH_COGNITO_ID;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,7 +19,9 @@ if (localLoginEnabled) {
       name: "Local sign-in",
       credentials: { email: { label: "Email", type: "email" } },
       authorize(credentials) {
-        const email = String(credentials?.email ?? "").trim().toLowerCase();
+        const email = String(credentials?.email ?? "")
+          .trim()
+          .toLowerCase();
         return EMAIL.test(email) ? { id: email, email } : null;
       },
     }),

@@ -1,14 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 
-test("sign in, track an application and move it to interview", async ({ page }) => {
-  // A fresh email per run, so the board starts empty without resetting the database.
-  const email = `e2e-${Date.now()}@example.com`;
-
+// A fresh email per test, so each starts with an empty account without resetting
+// the database.
+async function signIn(page: Page, prefix: string): Promise<void> {
   await page.goto("/");
   await expect(page).toHaveURL(/\/signin/);
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email").fill(`${prefix}-${Date.now()}@example.com`);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Applications" })).toBeVisible();
+}
+
+test("sign in, track an application and move it to interview", async ({ page }) => {
+  await signIn(page, "e2e-board");
 
   await page.getByRole("link", { name: "New application" }).click();
   await page.getByLabel(/New company name/).fill("Octopus Energy");
@@ -27,4 +30,24 @@ test("sign in, track an application and move it to interview", async ({ page }) 
   const interviewColumn = page.getByRole("region", { name: /Interview/ });
   await expect(interviewColumn.getByRole("link", { name: "Octopus Energy" })).toBeVisible();
   await page.screenshot({ path: "test-results/board.png", fullPage: true });
+});
+
+test("compare two CV versions word by word", async ({ page }) => {
+  await signIn(page, "e2e-cv");
+
+  for (const [label, body] of [
+    ["v1", "Built pipelines in Airflow.\nLed a team of three."],
+    ["v2", "Built pipelines in Dagster.\nLed a team of three."],
+  ]) {
+    await page.goto("/cv");
+    await page.getByLabel("Label").fill(label!);
+    await page.getByLabel("CV text").fill(body!);
+    await page.getByRole("button", { name: "Save version" }).click();
+  }
+
+  await page.getByRole("link", { name: "changes since v1" }).click();
+  await expect(page.getByRole("heading", { name: "v1 → v2" })).toBeVisible();
+  await expect(page.locator(".diff del")).toHaveText("Airflow.");
+  await expect(page.locator(".diff ins")).toHaveText("Dagster.");
+  await page.screenshot({ path: "test-results/compare.png", fullPage: true });
 });

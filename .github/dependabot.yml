@@ -24,6 +24,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # TypeScript 7 (the native compiler) is outside the peer range of
+    # typescript-eslint, which eslint-config-next depends on.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       web:
         patterns: ["*"]

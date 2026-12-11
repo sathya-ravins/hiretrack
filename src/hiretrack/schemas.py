@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -71,3 +72,32 @@ class ApplicationOut(BaseModel):
 class ApplicationDetail(ApplicationOut):
     events: list[StageEventOut]
     job_post: dict[str, object] | None
+
+
+class DiffSegment(BaseModel):
+    op: Literal["equal", "insert", "delete"]
+    text: str
+
+
+class CvComparison(BaseModel):
+    base: CvVersionSummary
+    head: CvVersionSummary
+    segments: list[DiffSegment]
+    words_added: int
+    words_removed: int
+
+
+class ReplyRateOut(BaseModel):
+    cv_version: CvVersionSummary
+    sent: int
+    settled: int
+    replied: int
+    rate: float | None
+    low: float | None
+    high: float | None
+
+
+class ReplyRates(BaseModel):
+    window_days: int
+    min_settled: int
+    versions: list[ReplyRateOut]

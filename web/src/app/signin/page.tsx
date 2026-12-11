@@ -17,8 +17,8 @@ export default async function SignInPage() {
           }}
         >
           <p className="lede">
-            Local sign-in: any email address, no password. It exists for development and
-            tests, and is off whenever a real identity provider is configured.
+            Local sign-in: any email address, no password. It exists for development and tests, and
+            is off whenever a real identity provider is configured.
           </p>
           <label>
             Email

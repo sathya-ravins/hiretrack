@@ -26,7 +26,10 @@ export async function createApplication(form: FormData): Promise<void> {
     if (companyId === "new") {
       const company = await api<Company>("/companies", {
         method: "POST",
-        body: JSON.stringify({ name: field(form, "company_name"), size: field(form, "company_size") }),
+        body: JSON.stringify({
+          name: field(form, "company_name"),
+          size: field(form, "company_size"),
+        }),
       });
       companyId = company.id;
     }
@@ -70,4 +73,17 @@ export async function deleteApplication(applicationId: string): Promise<void> {
   await api<void>(`/applications/${applicationId}`, { method: "DELETE" });
   revalidatePath("/");
   redirect("/");
+}
+
+export async function createCvVersion(form: FormData): Promise<void> {
+  try {
+    await api("/cv-versions", {
+      method: "POST",
+      body: JSON.stringify({ label: field(form, "label"), body: String(form.get("body") ?? "") }),
+    });
+  } catch (error) {
+    backWithError("/cv", error);
+  }
+  revalidatePath("/cv");
+  redirect("/cv");
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { api } from "@/lib/api";
+import { count } from "@/lib/format";
 import { BOARD_COLUMNS, STAGE_LABELS, daysWaiting, groupByColumn } from "@/lib/stages";
 import type { ApplicationSummary } from "@/lib/types";
 
@@ -20,7 +21,7 @@ function Card({ application, today }: { application: ApplicationSummary; today: 
         <span className="stamp" data-stage={application.stage}>
           {STAGE_LABELS[application.stage]}
         </span>{" "}
-        {waiting !== null && <>{waiting === 1 ? "1 day" : `${waiting} days`} waiting</>}
+        {waiting !== null && <>{count(waiting, "day")} waiting</>}
       </p>
     </li>
   );
