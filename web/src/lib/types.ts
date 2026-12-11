@@ -20,7 +20,7 @@ export type StageEvent = { id: string; stage: Stage; occurred_on: string; note: 
 
 export type ApplicationDetail = ApplicationSummary & {
   events: StageEvent[];
-  job_post: Record<string, unknown> | null;
+  job_post: StoredJobPost | null;
 };
 
 export type CvVersionSummary = { id: string; label: string; created_at: string };
@@ -62,4 +62,26 @@ export type GhostingReport = {
   min_replies: number;
   horizon_days: number;
   curves: GhostingCurve[];
+};
+
+export type ParsedJobPost = {
+  role_title: string | null;
+  location: string | null;
+  remote: "remote" | "hybrid" | "onsite" | "unknown";
+  salary_min_gbp: number | null;
+  salary_max_gbp: number | null;
+  skills: string[];
+};
+export type StoredJobPost = {
+  text: string;
+  parser: string;
+  fallback_reason: string | null;
+  parsed: ParsedJobPost;
+};
+export type SimilarApplication = {
+  id: string;
+  company: string;
+  role_title: string;
+  cv_label: string | null;
+  similarity: number;
 };

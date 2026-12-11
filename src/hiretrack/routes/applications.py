@@ -50,7 +50,7 @@ def _events_by_application(db: TenantDb, ids: list[uuid.UUID]) -> dict[uuid.UUID
     return grouped
 
 
-def _owned(db: TenantDb, application_id: uuid.UUID) -> tuple[Application, Company]:
+def owned_application(db: TenantDb, application_id: uuid.UUID) -> tuple[Application, Company]:
     row = db.execute(
         select(Application, Company)
         .join(Company, Company.id == Application.company_id)
@@ -67,7 +67,9 @@ def _require_cv_version(db: TenantDb, cv_version_id: uuid.UUID | None) -> None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown cv_version_id")
 
 
-def _detail(db: TenantDb, application: Application, company: Company) -> ApplicationDetail:
+def application_detail(
+    db: TenantDb, application: Application, company: Company
+) -> ApplicationDetail:
     events = _events_by_application(db, [application.id])[application.id]
     return ApplicationDetail(
         **dict(_summary(application, company, events)),
@@ -106,31 +108,31 @@ def create_application(body: ApplicationIn, db: TenantDb) -> ApplicationDetail:
         )
     )
     db.flush()
-    return _detail(db, application, company)
+    return application_detail(db, application, company)
 
 
 @router.get("/{application_id}")
 def get_application(application_id: uuid.UUID, db: TenantDb) -> ApplicationDetail:
-    return _detail(db, *_owned(db, application_id))
+    return application_detail(db, *owned_application(db, application_id))
 
 
 @router.patch("/{application_id}")
 def update_application(
     application_id: uuid.UUID, body: ApplicationPatch, db: TenantDb
 ) -> ApplicationDetail:
-    application, company = _owned(db, application_id)
+    application, company = owned_application(db, application_id)
     changes = body.model_dump(exclude_unset=True)
     if "cv_version_id" in changes:
         _require_cv_version(db, changes["cv_version_id"])
     for field, value in changes.items():
         setattr(application, field, value)
     db.flush()
-    return _detail(db, application, company)
+    return application_detail(db, application, company)
 
 
 @router.delete("/{application_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_application(application_id: uuid.UUID, db: TenantDb) -> Response:
-    application, _ = _owned(db, application_id)
+    application, _ = owned_application(db, application_id)
     db.delete(application)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -139,7 +141,7 @@ def delete_application(application_id: uuid.UUID, db: TenantDb) -> Response:
 def add_stage_event(
     application_id: uuid.UUID, body: StageEventIn, db: TenantDb
 ) -> ApplicationDetail:
-    application, company = _owned(db, application_id)
+    application, company = owned_application(db, application_id)
     if body.stage is Stage.APPLIED:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -162,4 +164,4 @@ def add_stage_event(
         StageEvent(user_id=db.info["user_id"], application_id=application.id, **body.model_dump())
     )
     db.flush()
-    return _detail(db, application, company)
+    return application_detail(db, application, company)

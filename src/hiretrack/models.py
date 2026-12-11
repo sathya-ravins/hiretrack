@@ -113,6 +113,12 @@ class Application(Base):
             ["cv_version_id", "user_id"], ["cv_versions.id", "cv_versions.user_id"]
         ),
         Index("applications_user_applied_idx", "user_id", "applied_on"),
+        Index(
+            "applications_job_embedding_hnsw",
+            "job_embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"job_embedding": "vector_cosine_ops"},
+        ),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()

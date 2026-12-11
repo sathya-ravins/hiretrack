@@ -87,3 +87,17 @@ export async function createCvVersion(form: FormData): Promise<void> {
   revalidatePath("/cv");
   redirect("/cv");
 }
+
+export async function attachJobPost(applicationId: string, form: FormData): Promise<void> {
+  const path = `/applications/${applicationId}`;
+  try {
+    await api(`${path}/job-post`, {
+      method: "PUT",
+      body: JSON.stringify({ text: String(form.get("text") ?? "") }),
+    });
+  } catch (error) {
+    backWithError(path, error);
+  }
+  revalidatePath(path);
+  redirect(path);
+}

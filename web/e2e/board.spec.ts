@@ -26,6 +26,13 @@ test("sign in, track an application and move it to interview", async ({ page }) 
   await page.getByRole("button", { name: "Add to history" }).click();
   await expect(page.locator(".timeline li")).toHaveCount(2);
 
+  await page
+    .getByLabel("Paste the job post")
+    .fill("Job title: Data Engineer\nLocation: Leeds\nSalary £48,000 to £55k. Python and SQL.");
+  await page.getByRole("button", { name: "Read job post" }).click();
+  await expect(page.getByRole("row", { name: /Salary £48,000 to £55,000/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Skills Python, SQL/ })).toBeVisible();
+
   await page.getByRole("link", { name: "← Board" }).click();
   const interviewColumn = page.getByRole("region", { name: /Interview/ });
   await expect(interviewColumn.getByRole("link", { name: "Octopus Energy" })).toBeVisible();

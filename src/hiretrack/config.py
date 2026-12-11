@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,9 +17,12 @@ class Settings(BaseSettings):
     # empty, every authenticated request is refused.
     api_token_secret: str = ""
     auth_audience: str = "hiretrack-api"
-    llm_backend: str = "fake"
+    # "rules" needs no model; "ollama" uses a local Ollama server for both parsing
+    # and embeddings and falls back to rules when the model output is unusable.
+    llm_backend: Literal["rules", "ollama"] = "rules"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen2.5:3b-instruct"
+    ollama_embed_model: str = "nomic-embed-text"
 
 
 @lru_cache
