@@ -45,3 +45,21 @@ export type ReplyRate = {
   high: number | null;
 };
 export type ReplyRates = { window_days: number; min_settled: number; versions: ReplyRate[] };
+
+export type CurvePoint = { day: number; still_waiting: number; low: number; high: number };
+export type GhostingCurve = {
+  group: string;
+  applications: number;
+  replies: number;
+  median_days: number | null;
+  points: CurvePoint[] | null;
+  forecast: { waited_days: number; horizon_days: number; reply_chance: number | null } | null;
+  reason: string | null;
+};
+export type GhostingReport = {
+  stage: Stage;
+  min_applications: number;
+  min_replies: number;
+  horizon_days: number;
+  curves: GhostingCurve[];
+};

@@ -386,3 +386,9 @@ button.quiet {
     text-decoration-thickness: 2px;
     background: rgba(29, 98, 54, 0.08);
 }
+
+.curve {
+    margin-top: var(--space-5);
+    border-top: 1px solid var(--rule);
+    padding-top: var(--space-3);
+}

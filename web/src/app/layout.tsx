@@ -25,6 +25,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <Link href="/">Board</Link>
               <Link href="/applications/new">New application</Link>
               <Link href="/cv">CV versions</Link>
+              <Link href="/insights">Insights</Link>
               <form
                 action={async () => {
                   "use server";

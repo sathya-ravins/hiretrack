@@ -101,3 +101,37 @@ class ReplyRates(BaseModel):
     window_days: int
     min_settled: int
     versions: list[ReplyRateOut]
+
+
+class CurvePointOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    day: int
+    still_waiting: float
+    low: float
+    high: float
+
+
+class ForecastOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    waited_days: int
+    horizon_days: int
+    reply_chance: float | None
+
+
+class GhostingCurveOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    group: str
+    applications: int
+    replies: int
+    median_days: float | None
+    points: list[CurvePointOut] | None
+    forecast: ForecastOut | None
+    reason: str | None
+
+
+class GhostingReport(BaseModel):
+    stage: Stage
+    min_applications: int
+    min_replies: int
+    horizon_days: int
+    curves: list[GhostingCurveOut]

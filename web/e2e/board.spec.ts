@@ -51,3 +51,22 @@ test("compare two CV versions word by word", async ({ page }) => {
   await expect(page.locator(".diff ins")).toHaveText("Dagster.");
   await page.screenshot({ path: "test-results/compare.png", fullPage: true });
 });
+
+test("ghosting forecast from the seeded demo account", async ({ page }) => {
+  // Seeded by `python -m hiretrack.demo_seed demo@example.com` before the run (CI does this).
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill("demo@example.com");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Applications" })).toBeVisible();
+
+  await page.goto("/insights?stage=applied&waited=14");
+  await expect(page.getByRole("heading", { name: "All companies" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Share still waiting/ }).first()).toBeVisible();
+  await expect(page.getByText(/After 14 days with no reply/).first()).toBeVisible();
+  await page.screenshot({ path: "test-results/insights.png", fullPage: true });
+
+  await page.goto("/cv");
+  await page.screenshot({ path: "test-results/cv.png", fullPage: true });
+  await page.goto("/");
+  await page.screenshot({ path: "test-results/board-demo.png", fullPage: true });
+});

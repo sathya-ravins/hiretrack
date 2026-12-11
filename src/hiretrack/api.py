@@ -3,7 +3,7 @@ from sqlalchemy.orm import sessionmaker
 
 from hiretrack.config import Settings, get_settings
 from hiretrack.db import make_engine
-from hiretrack.routes import applications, companies, cv_versions
+from hiretrack.routes import applications, companies, cv_versions, insights
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -16,6 +16,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(companies.router)
     app.include_router(cv_versions.router)
     app.include_router(applications.router)
+    app.include_router(insights.router)
 
     @app.get("/health", tags=["ops"])
     def health() -> dict[str, str]:
