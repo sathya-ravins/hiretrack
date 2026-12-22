@@ -9,7 +9,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN AUTH_SECRET=build-only npm run build
 
 FROM node:22-bookworm-slim
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+# The upgrade takes Debian security fixes released after the base image was built. npm
+# is not needed at runtime and its bundled packages carry their own advisories.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+    && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build /app/.next/standalone ./
